@@ -1,3 +1,10 @@
+## 1.1.0
+
+- `FtsFilter(columnSearch: true)`: `title:potter` and `title:"a phrase"`
+  limit a term to one of the filter's columns, through the index and the
+  `LIKE` fallback alike. Off by default.
+- `parseSearch(columns: ...)` and `SearchTerm.column`.
+
 ## 1.0.0
 
 - Initial release.
