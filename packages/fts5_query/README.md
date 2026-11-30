@@ -54,6 +54,10 @@ it, so no input can break the query or change its meaning.
 - **Word tokenizers too.** `unicode61`, `porter` and `ascii` tables get prefix
   matching for the word being typed (`harry pot` → "Harry Potter").
 - **Match all or any** of the terms.
+- **Column search, opt-in.** `title:potter` or `author:"j k"` limits a term
+  to one column.
+- **Schema helper.** `FtsIndex` writes the `CREATE VIRTUAL TABLE` and the
+  three sync triggers for you.
 - **Ranking.** Query the index directly and order by `rank`, or call
   `highlight()` and `snippet()`.
 - **Any placeholder style.** `?`, `?1`, or whatever your driver needs.
@@ -65,7 +69,25 @@ it, so no input can break the query or change its meaning.
 ### 1. Create the index
 
 An FTS5 table that stores its text — a normal one or, as here, an
-external-content one kept current by triggers:
+external-content one kept current by triggers. `FtsIndex` writes it all:
+
+```dart
+final booksIndex = FtsIndex(
+  table: 'books_fts',
+  columns: ['title', 'author'],
+  content: 'books',
+  contentRowid: 'id',
+  tokenize: 'trigram remove_diacritics 1',
+);
+
+booksIndex.create.forEach(db.execute); // table + insert/update/delete triggers
+db.execute(booksIndex.rebuild);         // index rows that already exist
+
+final bookSearch = booksIndex.filter(); // tokenizer picked from `tokenize`
+```
+
+Every statement is idempotent, and `booksIndex.drop` undoes them. The SQL it
+runs is the same you would write by hand:
 
 ```sql
 CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, author TEXT);
@@ -87,6 +109,8 @@ The `trigram` tokenizer needs SQLite 3.34 or later; `remove_diacritics` in a
 trigram table needs 3.45.
 
 ### 2. Describe it once
+
+If you used `FtsIndex`, `booksIndex.filter()` already did this. Otherwise:
 
 ```dart
 final bookSearch = FtsFilter(
@@ -146,6 +170,23 @@ if (clause != null) {
 `canRank` is false when every term was too short for the trigram index, since
 there is then no relevance to rank by.
 
+### Column search
+
+```dart
+final bookSearch = FtsFilter(
+  table: 'books_fts',
+  columns: ['title', 'author'],
+  columnSearch: true,
+);
+// `title:potter rowling`  → "potter" in the title, "rowling" anywhere
+// `author:"j k rowling"`  → the phrase, in the author
+// `isbn:123`, `10:30`     → searched as text: not a searched column
+```
+
+Column names match in any letter case. Only the filter's own `columns` can be
+named, so a user cannot reach a column you did not list. It is off by default,
+so text with colons keeps its meaning in existing search boxes.
+
 ### Word tokenizers
 
 ```dart
@@ -177,7 +218,8 @@ piece by piece. `drift_fts5_query` is built on it.
 
 ### Building blocks
 
-`parseSearch` splits input into terms. `Fts5Syntax.phrase`, `.likeContains`,
+`parseSearch` splits input into terms (pass `columns:` to recognise
+`column:term`). `Fts5Syntax.phrase`, `.likeContains`,
 `.globContains` and `.columnFilter` escape values for hand-written queries.
 
 ## Configuration
@@ -190,6 +232,7 @@ piece by piece. `drift_fts5_query` is built on it.
 | `combine` | `FtsCombine.all` | `any` to match rows containing at least one term |
 | `quotedPhrases` | `true` | `false` treats `"` as an ordinary character |
 | `maxTerms` | `32` | Terms beyond this are ignored |
+| `columnSearch` | `false` | `true` lets `title:term` limit a term to one column |
 
 | Table created with `tokenize =` | Use |
 | --- | --- |

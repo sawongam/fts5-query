@@ -69,6 +69,12 @@ final class FtsFilter {
   /// to treat `"` as an ordinary character. At most [maxTerms] terms are
   /// used; see [parseSearch].
   ///
+  /// With [columnSearch], the user can limit a term to one of [columns] by
+  /// writing `title:potter` or `title:"harry potter"`, matching the column
+  /// name in any letter case. A prefix that names no searched column is
+  /// searched as text. It is off by default, so `c:` or `10:30` typed into an
+  /// existing search box keeps meaning what it did.
+  ///
   /// Throws an [ArgumentError] if an identifier is malformed, [columns] is
   /// empty, or [maxTerms] is less than one.
   FtsFilter({
@@ -78,6 +84,7 @@ final class FtsFilter {
     this.combine = FtsCombine.all,
     this.quotedPhrases = true,
     this.maxTerms = defaultMaxTerms,
+    this.columnSearch = false,
   }) : table = checkIdentifier(table, 'table', maxParts: 2),
        columns = List.unmodifiable([
          for (final column in columns) checkIdentifier(column, 'columns'),
@@ -89,7 +96,8 @@ final class FtsFilter {
       throw ArgumentError.value(maxTerms, 'maxTerms', 'must be at least 1');
     }
     _matchColumn = lastPart(this.table);
-    _columnFilter = Fts5Syntax.columnFilter(this.columns.map(unquote));
+    _names = List.unmodifiable(this.columns.map(unquote));
+    _columnFilter = Fts5Syntax.columnFilter(_names);
   }
 
   /// The FTS5 table, as written into the SQL.
@@ -110,12 +118,20 @@ final class FtsFilter {
   /// The most terms a search uses.
   final int maxTerms;
 
+  /// Whether `column:term` limits a term to one of [columns].
+  final bool columnSearch;
+
   late final String _matchColumn;
+  late final List<String> _names;
   late final String _columnFilter;
 
   /// The terms [search] is split into, as this filter would use them.
-  List<SearchTerm> terms(String search) =>
-      parseSearch(search, quotedPhrases: quotedPhrases, maxTerms: maxTerms);
+  List<SearchTerm> terms(String search) => parseSearch(
+    search,
+    quotedPhrases: quotedPhrases,
+    maxTerms: maxTerms,
+    columns: columnSearch ? _names : const [],
+  );
 
   /// A condition on another table's rows, or `null` for a blank [search]:
   ///
@@ -175,14 +191,23 @@ final class FtsFilter {
     final terms = this.terms(search);
     if (terms.isEmpty) return null;
 
-    final indexed = <String>[];
+    // Indexed phrases, grouped by the FTS5 column filter they go under.
+    final indexed = <String, List<String>>{};
+    void index(SearchTerm term, String phrase) => indexed
+        .putIfAbsent(
+          term.column == null
+              ? _columnFilter
+              : Fts5Syntax.columnFilter([term.column!]),
+          () => [],
+        )
+        .add(phrase);
     final scanned = <SearchTerm>[];
     final tokenizer = this.tokenizer;
     switch (tokenizer) {
       case TrigramTokenizer(:final minLength):
         for (final term in terms) {
           if (term.length >= minLength) {
-            indexed.add(Fts5Syntax.phrase(term.text));
+            index(term, Fts5Syntax.phrase(term.text));
           } else {
             scanned.add(term);
           }
@@ -197,7 +222,8 @@ final class FtsFilter {
                 FtsPrefix.last => i == terms.length - 1,
                 FtsPrefix.all => true,
               };
-          indexed.add(
+          index(
+            term,
             asPrefix
                 ? Fts5Syntax.prefixPhrase(term.text)
                 : Fts5Syntax.phrase(term.text),
@@ -219,7 +245,11 @@ final class FtsFilter {
 
     if (indexed.isNotEmpty) {
       separator();
-      final query = '$_columnFilter(${indexed.join(any ? ' OR ' : ' AND ')})';
+      final operator = any ? ' OR ' : ' AND ';
+      final query = [
+        for (final MapEntry(key: filter, value: phrases) in indexed.entries)
+          '$filter(${phrases.join(operator)})',
+      ].join(operator);
       // SQLite cannot evaluate MATCH as one branch of an OR, so in `any`
       // mode with scanned terms beside it, the MATCH moves into a subquery.
       if (any && scanned.isNotEmpty) {
@@ -242,11 +272,14 @@ final class FtsFilter {
       final pattern = caseSensitive
           ? Fts5Syntax.globContains(term.text)
           : Fts5Syntax.likeContains(term.text);
+      final searched = term.column == null
+          ? columns
+          : [columns[_names.indexOf(term.column!)]];
       builder.sql('(');
-      for (var i = 0; i < columns.length; i++) {
+      for (var i = 0; i < searched.length; i++) {
         if (i > 0) builder.sql(' OR ');
         builder
-          ..sql(caseSensitive ? '${columns[i]} GLOB ' : '${columns[i]} LIKE ')
+          ..sql(caseSensitive ? '${searched[i]} GLOB ' : '${searched[i]} LIKE ')
           ..argument(pattern);
         if (!caseSensitive) builder.sql(r" ESCAPE '\'");
       }
