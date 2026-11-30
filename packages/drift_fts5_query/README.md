@@ -1,8 +1,6 @@
 # drift_fts5_query
 
 [![pub package](https://img.shields.io/pub/v/drift_fts5_query.svg)](https://pub.dev/packages/drift_fts5_query)
-[![CI](https://github.com/sawongam/fts5-query/actions/workflows/ci.yaml/badge.svg)](https://github.com/sawongam/fts5-query/actions/workflows/ci.yaml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Filter any [drift](https://pub.dev/packages/drift) query by what a user typed
 into a search box, through an SQLite FTS5 index:
@@ -121,7 +119,3 @@ contentless one. And short terms fold case for ASCII only.
 
 Drift on the web runs `sqlite3.wasm`, which includes FTS5 and the trigram
 tokenizer.
-
-## License
-
-MIT
