@@ -56,6 +56,8 @@ it, so no input can break the query or change its meaning.
 - **Match all or any** of the terms.
 - **Column search, opt-in.** `title:potter` or `author:"j k"` limits a term
   to one column.
+- **Schema helper.** `FtsIndex` writes the `CREATE VIRTUAL TABLE` and the
+  three sync triggers for you.
 - **Ranking.** Query the index directly and order by `rank`, or call
   `highlight()` and `snippet()`.
 - **Any placeholder style.** `?`, `?1`, or whatever your driver needs.
@@ -67,7 +69,25 @@ it, so no input can break the query or change its meaning.
 ### 1. Create the index
 
 An FTS5 table that stores its text — a normal one or, as here, an
-external-content one kept current by triggers:
+external-content one kept current by triggers. `FtsIndex` writes it all:
+
+```dart
+final booksIndex = FtsIndex(
+  table: 'books_fts',
+  columns: ['title', 'author'],
+  content: 'books',
+  contentRowid: 'id',
+  tokenize: 'trigram remove_diacritics 1',
+);
+
+booksIndex.create.forEach(db.execute); // table + insert/update/delete triggers
+db.execute(booksIndex.rebuild);         // index rows that already exist
+
+final bookSearch = booksIndex.filter(); // tokenizer picked from `tokenize`
+```
+
+Every statement is idempotent, and `booksIndex.drop` undoes them. The SQL it
+runs is the same you would write by hand:
 
 ```sql
 CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, author TEXT);
@@ -89,6 +109,8 @@ The `trigram` tokenizer needs SQLite 3.34 or later; `remove_diacritics` in a
 trigram table needs 3.45.
 
 ### 2. Describe it once
+
+If you used `FtsIndex`, `booksIndex.filter()` already did this. Otherwise:
 
 ```dart
 final bookSearch = FtsFilter(

@@ -1,5 +1,9 @@
 ## 1.1.0
 
+- `FtsIndex`: the `CREATE VIRTUAL TABLE` statement and, for an
+  external-content table, the insert, delete and update triggers that keep it
+  in sync; plus `rebuild`, `drop`, and `filter()` with the tokenizer inferred
+  from `tokenize`.
 - `FtsFilter(columnSearch: true)`: `title:potter` and `title:"a phrase"`
   limit a term to one of the filter's columns, through the index and the
   `LIKE` fallback alike. Off by default.
