@@ -1,6 +1,6 @@
 # fts5_query
 
-[![pub package](https://img.shields.io/pub/v/fts5_query.svg)](https://pub.dev/packages/fts5_query)
+[![pub package](https://img.shields.io/pub/v/fts5_query.svg?cacheSeconds=3600)](https://pub.dev/packages/fts5_query)
 
 Turn what a user types into a search box into a **safe SQLite FTS5 filter**.
 

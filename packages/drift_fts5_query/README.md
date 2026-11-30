@@ -1,6 +1,6 @@
 # drift_fts5_query
 
-[![pub package](https://img.shields.io/pub/v/drift_fts5_query.svg)](https://pub.dev/packages/drift_fts5_query)
+[![pub package](https://img.shields.io/pub/v/drift_fts5_query.svg?cacheSeconds=3600)](https://pub.dev/packages/drift_fts5_query)
 
 Filter any [drift](https://pub.dev/packages/drift) query by what a user typed
 into a search box, through an SQLite FTS5 index:
