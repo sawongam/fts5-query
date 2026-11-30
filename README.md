@@ -26,13 +26,7 @@ builds for them.
 ## Releasing
 
 1. Bump `version:` and add a `CHANGELOG.md` entry in the package.
-2. Merge, then push a tag: `fts5_query-v1.2.3` or `drift_fts5_query-v1.2.3`.
-3. `.github/workflows/publish.yaml` publishes it through pub.dev's automated
-   publishing. Enable that once per package on pub.dev's admin page.
+2. Merge, then run `dart pub publish` in the package's directory.
 
 When `fts5_query` gains an API that `drift_fts5_query` uses, release
 `fts5_query` first and raise the lower bound in `drift_fts5_query`.
-
-## License
-
-MIT
